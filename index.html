@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0d1520">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Black Swan — Hidroponik IoT</title>
+  <link rel="icon" type="image/png" href="logo (2).png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            navy: {
+              950: '#0a1019',
+              900: '#0d1520',
+              850: '#131e2c',
+              800: '#182536',
+              700: '#223247'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-navy-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-emerald-500/30">
+
+  <div class="min-h-screen flex flex-col lg:flex-row bg-navy-900">
+
+    <!-- ================= SIDEBAR DESKTOP (>= 1024px) ================= -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-navy-950 border-r border-slate-800/80 z-30">
+      <div class="px-5 py-4 border-b border-slate-800/70 flex items-center gap-2">
+        <img src="logo (2).png" alt="Logo Black Swan" class="w-11 h-11 object-contain scale-110 -ml-1 shrink-0">
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white">Black Swan</h1>
+          <p class="text-[11px] text-slate-400">Smart Hydroponic IoT</p>
+        </div>
+      </div>
+
+      <nav class="flex-1 px-4 py-5 space-y-1.5">
+        <button onclick="switchTab('home')" id="side-home" class="side-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-semibold transition-all">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Dashboard Utama</span>
+        </button>
+
+        <button onclick="switchTab('grafik')" id="side-grafik" class="side-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-xs font-medium transition-all">
+          <i data-lucide="line-chart" class="w-4 h-4"></i>
+          <span>Grafik & Statistik</span>
+        </button>
+
+        <button onclick="switchTab('riwayat')" id="side-riwayat" class="side-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-xs font-medium transition-all">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Riwayat & Unduh CSV</span>
+        </button>
+
+        <button onclick="switchTab('setelan')" id="side-setelan" class="side-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-xs font-medium transition-all">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span>Setelan & Sistem</span>
+        </button>
+      </nav>
+
+      <div class="p-4 m-4 rounded-2xl bg-navy-900 border border-slate-800/80 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-slate-400">Status Perangkat</span>
+          <span class="relative flex h-2 w-2">
+            <span class="js-status-ping animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="js-status-dot relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+        </div>
+        <p class="js-status-text text-xs font-bold text-emerald-400">Menghubungkan...</p>
+        <p class="text-[10px] font-mono text-slate-500">Update: <span class="js-last-update">-</span></p>
+      </div>
+    </aside>
+
+    <!-- ================= AREA KONTEN UTAMA ================= -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-h-screen">
+
+      <!-- TOP BAR ANDROID (< 1024px) -->
+      <header class="lg:hidden sticky top-0 z-30 bg-navy-900/90 backdrop-blur-md px-3.5 pt-3.5 pb-3 border-b border-slate-800/70 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 min-w-0 flex-1">
+          <img src="logo (2).png" alt="Logo Black Swan" class="w-11 h-11 object-contain scale-110 -ml-1 shrink-0">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-lg font-bold tracking-tight text-white truncate">Black Swan</h1>
+              <span class="relative flex h-2 w-2 shrink-0">
+                <span class="js-status-ping animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="js-status-dot relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+            </div>
+            <p class="js-status-sub text-[11px] text-slate-400 font-medium mt-0.5 truncate">Menghubungkan sensor...</p>
+          </div>
+        </div>
+
+        <button onclick="handleAuthButtonClick()" class="js-auth-btn px-3 py-1.5 rounded-full border border-emerald-400/60 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold tracking-wide whitespace-nowrap shrink-0 transition-all active:scale-95">
+          Login Admin
+        </button>
+      </header>
+
+      <!-- TOP BAR DESKTOP (>= 1024px) -->
+      <header class="hidden lg:flex sticky top-0 z-20 bg-navy-900/85 backdrop-blur-md px-8 py-4 border-b border-slate-800/70 items-center justify-between">
+        <div>
+          <h2 id="desktopPageTitle" class="text-lg font-bold text-white">Dashboard Telemetri & Kendali</h2>
+          <p class="js-status-sub text-xs text-slate-400">Menghubungkan sensor...</p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button onclick="fetchNow()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700/70 text-xs font-medium text-slate-300 transition-all">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>Segarkan</span>
+          </button>
+
+          <button onclick="handleAuthButtonClick()" class="js-auth-btn px-4 py-2 rounded-full border border-emerald-400/60 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-semibold tracking-wide transition-all">
+            Login Admin
+          </button>
+        </div>
+      </header>
+
+      <!-- KONTEN DINAMIS -->
+      <main class="flex-1 w-full max-w-6xl mx-auto px-4 lg:px-8 pt-4 lg:pt-6 pb-24 lg:pb-10 space-y-5">
+
+        <!-- ==================== TAB 1: HOME / DASHBOARD UTAMA ==================== -->
+        <div id="home-section" class="tab-content fade-in-active space-y-5">
+
+          <!-- BANNER PERINGATAN & PEMERIKSAAN MANDIRI / PEMBUANGAN AIR -->
+          <div id="drainAlertBanner" class="hidden rounded-2xl p-4 bg-amber-500/15 border border-amber-500/45 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5">
+            <div class="flex items-start gap-3">
+              <div id="drainAlertIconBox" class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 id="drainAlertTitle" class="text-sm font-bold text-amber-300">Peringatan Kualitas Air Sangat Buruk — Cek Tandon!</h3>
+                <p id="drainAlertDesc" class="text-xs text-amber-100/85 mt-0.5 leading-relaxed">
+                  Periksa kondisi air & nutrisi di tandon terlebih dahulu. Jika hanya kekurangan nutrisi atau pH bergeser, tambahkan nutrisi (AB Mix / pH adjuster) — peringatan otomatis hilang saat pembacaan kembali normal. Jika kondisi tetap buruk dan air perlu diganti, tekan <strong>Tetap Buang Air</strong>.
+                </p>
+              </div>
+            </div>
+            <div class="w-full lg:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <button id="drainDismissBtn" type="button" onclick="batalkanPermintaanBuang()" class="px-3.5 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-600/80 text-slate-200 font-semibold text-xs text-center transition-all active:scale-95">
+                Sudah Diberi Nutrisi
+              </button>
+              <button id="drainAlertBtn" type="button" onclick="konfirmasiPembuangan()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-navy-950 font-bold text-xs text-center shadow-lg transition-all active:scale-95">
+                Tetap Buang Air
+              </button>
+            </div>
+          </div>
+
+          <!-- 3 KARTU SENSOR + SPARKLINE -->
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-5">
+
+            <!-- Kartu pH -->
+            <div class="telemetry-card rounded-2xl p-3.5 sm:p-4 lg:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-2 lg:gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center justify-between lg:justify-start gap-1.5 text-xs font-medium text-slate-400">
+                  <span>pH</span>
+                  <span id="stsPH" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 truncate">—</span>
+                </div>
+                <div class="mt-1 flex items-baseline gap-1.5">
+                  <span id="valPH" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">—</span>
+                </div>
+                <p class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">
+                  Target: <span class="text-emerald-400 font-semibold">5.5 – 6.5</span>
+                </p>
+              </div>
+              <div class="w-full lg:w-28 h-9 lg:h-12 shrink-0">
+                <canvas id="sparkPhChart"></canvas>
+              </div>
+            </div>
+
+            <!-- Kartu TDS -->
+            <div class="telemetry-card rounded-2xl p-3.5 sm:p-4 lg:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-2 lg:gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center justify-between lg:justify-start gap-1.5 text-xs font-medium text-slate-400">
+                  <span>TDS</span>
+                  <span id="stsTDS" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 truncate">—</span>
+                </div>
+                <div class="mt-1 flex items-baseline gap-1">
+                  <span id="valTDS" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">—</span>
+                  <span class="text-[11px] sm:text-xs font-bold text-slate-300 tracking-wider">PPM</span>
+                </div>
+                <p class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">
+                  Target: <span class="text-sky-400 font-semibold">800 – 1500</span>
+                </p>
+              </div>
+              <div class="w-full lg:w-28 h-9 lg:h-12 shrink-0">
+                <canvas id="sparkTdsChart"></canvas>
+              </div>
+            </div>
+
+            <!-- Kartu Suhu -->
+            <div class="col-span-2 lg:col-span-1 telemetry-card rounded-2xl p-3.5 sm:p-4 lg:p-5 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 text-xs font-medium text-slate-400">
+                  <i data-lucide="thermometer" class="w-3.5 h-3.5 text-sky-400 shrink-0"></i>
+                  <span>Suhu</span>
+                  <span id="stsSuhu" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 truncate">—</span>
+                </div>
+                <div class="mt-1 flex items-baseline gap-1">
+                  <span id="valSuhu" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">—</span>
+                  <span class="text-base sm:text-lg font-bold text-slate-200">°C</span>
+                </div>
+                <p class="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">
+                  Target: <span class="text-teal-400 font-semibold">20 – 28 °C</span>
+                </p>
+              </div>
+              <div class="w-28 sm:w-32 h-12 shrink-0">
+                <canvas id="sparkSuhuChart"></canvas>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- BARIS KEDUA: NAIVE BAYES & PUMP CONTROL -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+
+            <!-- NAIVE BAYES PROBABILITY PREDICTION -->
+            <div class="lg:col-span-7 lg:telemetry-card lg:rounded-2xl lg:p-5 pt-1 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-4 px-0.5">
+                  <div>
+                    <h2 class="text-sm lg:text-base font-semibold text-slate-100">Naive Bayes Probability prediction</h2>
+                    <p class="hidden lg:block text-xs text-slate-400 mt-0.5">Klasifikasi kualitas air & peringatan pengecekan mandiri sebelum pembuangan</p>
+                  </div>
+                  <span id="klasPill" class="text-[11px] font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-400 whitespace-nowrap">Menunggu</span>
+                </div>
+
+                <div class="space-y-3 px-0.5">
+                  <!-- Bar Baik -->
+                  <div class="flex items-center gap-3">
+                    <span class="w-24 text-xs font-medium text-slate-300">Baik</span>
+                    <div class="flex-1 h-2.5 rounded-full bg-navy-800 overflow-hidden">
+                      <div id="probBaikBar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <span id="probBaikText" class="w-11 text-right text-xs font-mono text-slate-400">0%</span>
+                  </div>
+
+                  <!-- Bar Sedang -->
+                  <div class="flex items-center gap-3">
+                    <span class="w-24 text-xs font-medium text-slate-300">Sedang</span>
+                    <div class="flex-1 h-2.5 rounded-full bg-navy-800 overflow-hidden">
+                      <div id="probSedangBar" class="h-full rounded-full bg-gradient-to-r from-teal-400 to-cyan-400 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <span id="probSedangText" class="w-11 text-right text-xs font-mono text-slate-400">0%</span>
+                  </div>
+
+                  <!-- Bar Buruk -->
+                  <div class="flex items-center gap-3">
+                    <span class="w-24 text-xs font-medium text-slate-300">Buruk</span>
+                    <div class="flex-1 h-2.5 rounded-full bg-navy-800 overflow-hidden">
+                      <div id="probBurukBar" class="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <span id="probBurukText" class="w-11 text-right text-xs font-mono text-slate-400">0%</span>
+                  </div>
+
+                  <!-- Bar Sangat Buruk -->
+                  <div class="flex items-center gap-3">
+                    <span class="w-24 text-xs font-medium text-rose-300">Sangat Buruk</span>
+                    <div class="flex-1 h-2.5 rounded-full bg-navy-800 overflow-hidden">
+                      <div id="probSangatBurukBar" class="h-full rounded-full bg-gradient-to-r from-rose-500 to-red-600 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <span id="probSangatBurukText" class="w-11 text-right text-xs font-mono text-slate-400">0%</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Ringkasan Parameter Ideal (Desktop) -->
+              <div class="hidden lg:grid grid-cols-3 gap-3 mt-5 pt-4 border-t border-slate-800/80 text-xs">
+                <div class="p-2.5 rounded-xl bg-navy-950/70 border border-slate-800/60">
+                  <span class="text-slate-400 block text-[11px]">Target pH</span>
+                  <span class="font-bold text-slate-200">5.5 – 6.5</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-navy-950/70 border border-slate-800/60">
+                  <span class="text-slate-400 block text-[11px]">Target TDS</span>
+                  <span class="font-bold text-slate-200">800 – 1500 PPM</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-navy-950/70 border border-slate-800/60">
+                  <span class="text-slate-400 block text-[11px]">Durasi Drain</span>
+                  <span class="font-bold text-slate-200">10 Menit (Konfirmasi)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- PANEL PUMP CONTROL -->
+            <div class="lg:col-span-5 pump-glass-card rounded-2xl p-4 lg:p-5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-700/50">
+                  <div class="flex flex-col items-start gap-1.5 min-w-0">
+                    <h3 class="text-base font-bold text-white whitespace-nowrap leading-none">Pump Control</h3>
+                    <span id="badgeKunciKontrol" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+                      <i data-lucide="lock" class="w-3 h-3 shrink-0"></i>
+                      <span>Terkunci</span>
+                    </span>
+                  </div>
+
+                  <!-- Pill Switch AUTO / MANUAL -->
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span id="lblAuto" onclick="ubahMode('AUTO')" class="text-[11px] font-bold tracking-wider cursor-pointer text-emerald-400 transition-colors">AUTO</span>
+                    <button id="btnModeSwitch" onclick="toggleModeSwitch()" aria-label="Ubah Mode" class="w-11 h-6 rounded-full bg-navy-950 border border-slate-700 relative transition-colors duration-300 p-0.5">
+                      <div id="dotModeSwitch" class="w-4 h-4 rounded-full bg-emerald-400 shadow-md transition-transform duration-300 translate-x-0"></div>
+                    </button>
+                    <span id="lblManual" onclick="ubahMode('MANUAL')" class="text-[11px] font-bold tracking-wider cursor-pointer text-slate-400 transition-colors">MANUAL</span>
+                  </div>
+                </div>
+
+                <!-- Banner Indikator Visual Mode AUTO / MANUAL -->
+                <div id="autoModeBanner" class="mt-3 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2 text-[11px] text-emerald-300 transition-all duration-300">
+                  <span class="relative flex h-2 w-2 shrink-0">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+                  </span>
+                  <span id="autoModeText" class="leading-snug">Mode AI Aktif — Sirkulasi berjalan; pembuangan menunggu pengecekan & konfirmasi.</span>
+                </div>
+
+                <!-- Daftar 2 Pompa -->
+                <div id="panelPompaManual" class="divide-y divide-slate-800/70 pt-1 transition-opacity duration-300">
+
+                  <!-- Pompa Air (Sirkulasi) -->
+                  <div class="py-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div id="iconBoxPompaAir" class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 flex items-center justify-center shrink-0 transition-all">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 7.5c-1.8 2.2-3 3.7-3 5.2a3 3 0 0 0 6 0c0-1.5-1.2-3-3-5.2z" />
+                          <path d="M4.5 11.5a7.5 7.5 0 0 1 12.8-5.3" />
+                          <polyline points="17.5 3.5 17.5 6.5 14.5 6.5" />
+                          <path d="M19.5 12.5a7.5 7.5 0 0 1-12.8 5.3" />
+                          <polyline points="6.5 20.5 6.5 17.5 9.5 17.5" />
+                        </svg>
+                      </div>
+                      <div class="min-w-0">
+                        <p class="text-sm font-semibold text-slate-100 truncate">Pompa Air (Sirkulasi)</p>
+                        <p id="stsPompaAir" class="text-[11px] text-emerald-400">Nyala</p>
+                      </div>
+                    </div>
+                    <button id="btnPompaAir" onclick="togglePompa('pompa_air')" class="w-12 h-6 rounded-full bg-emerald-500/30 border border-emerald-500/40 relative transition-colors duration-300 shrink-0">
+                      <div id="dotPompaAir" class="w-4 h-4 rounded-full bg-emerald-400 absolute left-1 top-1 translate-x-6 transition-all duration-300"></div>
+                    </button>
+                  </div>
+
+                  <!-- Pompa Buang + Countdown Badge -->
+                  <div class="py-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div id="iconBoxPompaBuang" class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/25 text-rose-400 flex items-center justify-center shrink-0 transition-all">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M7 4h6" />
+                          <path d="M10 4v3" />
+                          <path d="M3 10h8a4 4 0 0 1 4 4v2" />
+                          <path d="M3 14h6a1 1 0 0 1 1 1v1" />
+                          <path d="M15 19v2" />
+                          <path d="M12 18.5v2" />
+                          <path d="M18 18.5v2" />
+                        </svg>
+                      </div>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                          <p class="text-sm font-semibold text-slate-100 truncate">Pompa Buang</p>
+                          <span id="drainCountdownBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse">
+                            10:00
+                          </span>
+                        </div>
+                        <p id="stsPompaBuang" class="text-[11px] text-slate-400">Mati</p>
+                      </div>
+                    </div>
+                    <button id="btnPompaBuang" onclick="togglePompa('pompa_buang')" class="w-12 h-6 rounded-full bg-slate-700/80 relative transition-colors duration-300 shrink-0">
+                      <div id="dotPompaBuang" class="w-4 h-4 rounded-full bg-slate-400 absolute left-1 top-1 transition-all duration-300"></div>
+                    </button>
+                  </div>
+
+                </div>
+              </div>
+
+              <!-- Tombol Konfirmasi Isi Ulang -->
+              <div class="pt-3 border-t border-slate-800/80">
+                <button id="btnResetBuang" onclick="konfirmasiIsiUlang()" class="w-full py-2.5 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700/80 text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition-all active:scale-98">
+                  <svg class="w-4 h-4 text-cyan-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 6.5c-2 2.5-3.5 4.2-3.5 6a3.5 3.5 0 0 0 7 0c0-1.8-1.5-3.5-3.5-6z" />
+                    <path d="M3.5 12a8.5 8.5 0 1 1 2.5 6" />
+                    <polyline points="3.5 15 3.5 18.5 7 18.5" />
+                  </svg>
+                  <span>Konfirmasi Pengisian Ulang</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ==================== TAB 2: GRAFIK DETAIL & STATISTIK ==================== -->
+        <div id="grafik-section" class="tab-content hidden space-y-5">
+          <div class="telemetry-card rounded-2xl p-4 lg:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Akumulasi Klasifikasi (4 Kelas)</h3>
+              <span class="text-[11px] text-slate-500">Total Historis</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+              <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                <span id="statBaik" class="block text-xl font-extrabold text-emerald-400">—</span>
+                <span class="text-xs font-medium text-emerald-300/80">Baik</span>
+              </div>
+              <div class="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20">
+                <span id="statSedang" class="block text-xl font-extrabold text-cyan-400">—</span>
+                <span class="text-xs font-medium text-cyan-300/80">Sedang</span>
+              </div>
+              <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                <span id="statBuruk" class="block text-xl font-extrabold text-amber-400">—</span>
+                <span class="text-xs font-medium text-amber-300/80">Buruk</span>
+              </div>
+              <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                <span id="statSangatBuruk" class="block text-xl font-extrabold text-rose-400">—</span>
+                <span class="text-xs font-medium text-rose-300/80">Sangat Buruk</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="telemetry-card rounded-2xl p-4 lg:p-5">
+              <div class="flex items-center gap-2 mb-3">
+                <i data-lucide="droplet" class="w-4 h-4 text-emerald-400"></i>
+                <h3 class="text-xs font-bold uppercase text-slate-300">Grafik Tren pH</h3>
+              </div>
+              <div class="h-48 lg:h-56"><canvas id="fullPhChart"></canvas></div>
+            </div>
+
+            <div class="telemetry-card rounded-2xl p-4 lg:p-5">
+              <div class="flex items-center gap-2 mb-3">
+                <i data-lucide="flask-conical" class="w-4 h-4 text-sky-400"></i>
+                <h3 class="text-xs font-bold uppercase text-slate-300">Grafik Tren TDS (PPM)</h3>
+              </div>
+              <div class="h-48 lg:h-56"><canvas id="fullTdsChart"></canvas></div>
+            </div>
+
+            <div class="telemetry-card rounded-2xl p-4 lg:p-5">
+              <div class="flex items-center gap-2 mb-3">
+                <i data-lucide="thermometer" class="w-4 h-4 text-teal-400"></i>
+                <h3 class="text-xs font-bold uppercase text-slate-300">Grafik Tren Suhu (°C)</h3>
+              </div>
+              <div class="h-48 lg:h-56"><canvas id="fullSuhuChart"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 3: RIWAYAT DATA & CSV ==================== -->
+        <div id="riwayat-section" class="tab-content hidden space-y-4">
+          <div class="telemetry-card rounded-2xl p-4 lg:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm lg:text-base font-bold text-white">Riwayat Pembacaan Sensor</h3>
+                <p class="text-xs text-slate-400">20 log pembacaan terbaru dari database</p>
+              </div>
+              <button onclick="downloadCSV()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 text-xs font-bold shadow-md transition-all active:scale-95">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Unduh CSV
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs lg:text-sm">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400 uppercase text-[10px] lg:text-xs">
+                    <th class="pb-3 font-semibold">Waktu</th>
+                    <th class="pb-3 font-semibold">pH</th>
+                    <th class="pb-3 font-semibold">TDS (PPM)</th>
+                    <th class="pb-3 font-semibold">Suhu (°C)</th>
+                    <th class="pb-3 font-semibold text-right">Status AI</th>
+                  </tr>
+                </thead>
+                <tbody id="histBody" class="divide-y divide-slate-800/60">
+                  <tr><td colspan="5" class="py-8 text-center text-slate-500">Menunggu data pembacaan...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 4: SETELAN & STATUS SISTEM ==================== -->
+        <div id="setelan-section" class="tab-content hidden">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="telemetry-card rounded-2xl p-4 lg:p-5 space-y-3">
+              <h3 class="text-sm font-bold text-white">Status Koneksi Perangkat</h3>
+              <div class="flex items-center justify-between py-2 border-b border-slate-800/70">
+                <span class="text-xs text-slate-400">Node ESP32</span>
+                <span class="js-status-text text-xs font-bold text-emerald-400">Memeriksa...</span>
+              </div>
+              <div class="flex items-center justify-between py-2 border-b border-slate-800/70">
+                <span class="text-xs text-slate-400">Sinkronisasi Terakhir</span>
+                <span class="js-last-update text-xs font-mono text-slate-300">-</span>
+              </div>
+              <button onclick="fetchNow()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white flex items-center justify-center gap-2 transition-all">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i> Segarkan Data Sekarang
+              </button>
+            </div>
+
+            <div class="telemetry-card rounded-2xl p-4 lg:p-5 space-y-3">
+              <h3 class="text-sm font-bold text-white">Interval Auto-Refresh</h3>
+              <p class="text-xs text-slate-400">Atur frekuensi pembaruan telemetri dari server.</p>
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <button class="btn-refresh active py-2 text-xs font-bold rounded-xl border" onclick="setRefresh(3000, this)">3 Detik</button>
+                <button class="btn-refresh py-2 text-xs font-bold rounded-xl border" onclick="setRefresh(5000, this)">5 Detik</button>
+                <button class="btn-refresh py-2 text-xs font-bold rounded-xl border" onclick="setRefresh(10000, this)">10 Detik</button>
+              </div>
+            </div>
+
+            <div class="telemetry-card rounded-2xl p-4 lg:p-5 space-y-3">
+              <h3 class="text-sm font-bold text-white">Akses Kontrol Admin</h3>
+              <p id="adminDescText" class="text-xs text-slate-400 leading-relaxed">
+                Saat ini Anda berada dalam mode pemantauan publik. Login sebagai admin untuk membuka kunci kontrol pompa dan konfirmasi isi ulang.
+              </p>
+              <button id="btnAuthSettings" onclick="handleAuthButtonClick()" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-xs transition-all">
+                Login Admin
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+
+    <!-- ================= BOTTOM NAVIGATION BAR ANDROID (< 1024px) ================= -->
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-navy-950/95 backdrop-blur-md border-t border-slate-800/80 px-2 py-2 grid grid-cols-4 gap-1">
+      <button onclick="switchTab('home')" id="nav-home" class="nav-item active flex flex-col items-center justify-center py-1.5 rounded-xl text-emerald-400 transition-colors">
+        <i data-lucide="home" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold mt-1">Home</span>
+      </button>
+
+      <button onclick="switchTab('grafik')" id="nav-grafik" class="nav-item flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors">
+        <i data-lucide="layers" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium mt-1">Grafik</span>
+      </button>
+
+      <button onclick="switchTab('riwayat')" id="nav-riwayat" class="nav-item flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors">
+        <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium mt-1">Riwayat</span>
+      </button>
+
+      <button onclick="switchTab('setelan')" id="nav-setelan" class="nav-item flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium mt-1">Setelan</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- ================= MODAL / BOTTOM SHEET LOGIN ADMIN ================= -->
+  <div id="loginModal" onclick="if(event.target === this) closeLoginModal()" class="fixed inset-0 z-50 hidden items-end lg:items-center justify-center bg-black/75 backdrop-blur-xs">
+    <div class="w-full max-w-md bg-navy-850 border-t lg:border border-slate-700/80 rounded-t-3xl lg:rounded-3xl p-6 shadow-2xl animate-sheet-up">
+      <div class="w-10 h-1 bg-slate-600 rounded-full mx-auto mb-5 lg:hidden"></div>
+
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-white">Login Admin</h3>
+            <p class="text-xs text-slate-400">Buka kunci kendali pompa & mode</p>
+          </div>
+        </div>
+        <button onclick="closeLoginModal()" class="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="loginError" class="hidden mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs font-medium text-rose-300"></div>
+
+      <form id="loginForm" onsubmit="submitLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Email Admin</label>
+          <input type="email" id="loginEmail" required placeholder="admin@blackswan.id" class="w-full px-4 py-3 rounded-xl border border-slate-700 bg-navy-950 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Password</label>
+          <input type="password" id="loginPassword" required placeholder="••••••••" class="w-full px-4 py-3 rounded-xl border border-slate-700 bg-navy-950 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400">
+        </div>
+        <button type="submit" id="btnSubmitLogin" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition-all active:scale-98">
+          Masuk ke Kontrol
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= CONTAINER NOTIFIKASI TOAST ================= -->
+  <div id="toastContainer" class="fixed top-16 lg:top-5 right-4 left-4 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="script.js?v=4"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+/* Kartu Telemetri Dark Slate */
+.telemetry-card {
+  background: linear-gradient(145deg, rgba(24, 37, 54, 0.92), rgba(18, 29, 43, 0.96));
+  border: 1px solid rgba(51, 65, 85, 0.45);
+  box-shadow: 0 8px 20px -6px rgba(2, 6, 23, 0.5);
+}
+
+/* Kartu Glassmorphic Pump Control */
+.pump-glass-card {
+  background: linear-gradient(160deg, rgba(26, 41, 58, 0.85), rgba(15, 24, 36, 0.95));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(71, 85, 105, 0.4);
+  box-shadow: 0 12px 28px -8px rgba(2, 6, 23, 0.65);
+}
+
+/* Tombol Interval Refresh */
+.btn-refresh {
+  border-color: rgba(51, 65, 85, 0.8);
+  color: #94a3b8;
+  background-color: rgba(15, 23, 42, 0.6);
+  transition: all 0.2s ease;
+}
+
+.btn-refresh.active {
+  background-color: rgba(16, 185, 129, 0.15);
+  border-color: #34d399;
+  color: #34d399;
+}
+
+/* Animasi Pergantian Tab & Bottom Sheet */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in-active {
+  animation: fadeIn 0.22s ease-out forwards;
+}
+
+@keyframes sheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheetUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Hilangkan highlight biru tap default Android */
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Scrollbar Halus */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, 0.4);
+  border-radius: 9999px;
+}
