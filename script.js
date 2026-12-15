@@ -1,11 +1,10 @@
-const API = "api.php";
-
 // ==========================================
-// KONFIGURASI FIREBASE ADMIN TUNGGAL
+// KONFIGURASI FIREBASE ADMIN & REALTIME DB
 // ==========================================
 const firebaseConfig = {
   apiKey: "AIzaSyABnpRn4p451CsSI_L--xj_lhYzXl9y_80",
   authDomain: "hidroponik-39219.firebaseapp.com",
+  databaseURL: "https://hidroponik-39219-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "hidroponik-39219",
   appId: "1:359965157093:web:275cefccff0b4230a1960c"
 };
@@ -13,23 +12,39 @@ const ADMIN_UID = "J4B92h7dgvOTFZRWKxyOtMYe2ok2";
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
+const db = firebase.database();
+
+const refLatest = db.ref('latest');
+const refPompa = db.ref('pompa');
+const refHistory = db.ref('history');
+const refStats = db.ref('stats');
 
 let currentUser = null;
 let isAdmin = false;
 
-// Konfigurasi durasi pengurasan peristaltik (samakan dengan DURASI_BUANG_DETIK di api.php & ESP32 = 10 menit)
+// Durasi pengurasan peristaltik (samakan dengan DURASI_BUANG di ESP32 = 600 detik / 10 menit)
 const DURASI_BUANG_DETIK = 600;
 let drainTimerInterval = null;
 let sisaDetikBuang = 0;
+let drainEndAtMs = 0;
 let sedangMenguras = false;
 let sudahNotifPermintaanBuang = false;
 let latestKlasifikasi = 'Sedang';
+let latestTimestampMs = 0;
 
 function formatDurasi(detik) {
   const total = Math.max(0, Math.floor(Number(detik) || 0));
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function formatWaktuWita(ts) {
+  if (!ts) return '—';
+  const dateObj = typeof ts === 'number' ? new Date(ts) : new Date(String(ts).replace(' ', 'T'));
+  if (isNaN(dateObj.getTime())) return String(ts);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())} ${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}:${pad(dateObj.getSeconds())}`;
 }
 
 function getDrainAlertElements() {
@@ -323,7 +338,14 @@ initCharts();
 // 4. UPDATE SENSOR & NAIVE BAYES (4 KELAS)
 // ==========================================
 function updateLatest(d) {
+  if (!d || d.ph === undefined) return;
   const ph = parseFloat(d.ph), tds = parseFloat(d.tds), suhu = parseFloat(d.suhu);
+
+  if (d.timestamp) {
+    latestTimestampMs = typeof d.timestamp === 'number'
+      ? d.timestamp
+      : new Date(String(d.timestamp).replace(' ', 'T')).getTime();
+  }
 
   document.getElementById('valPH').textContent = ph.toFixed(2);
   document.getElementById('valTDS').textContent = Math.round(tds);
@@ -375,22 +397,24 @@ function updateLatest(d) {
   document.getElementById('probBurukText').textContent = pBuruk + '%';
   document.getElementById('probSangatBurukBar').style.width = pSangatBuruk + '%';
   document.getElementById('probSangatBurukText').textContent = pSangatBuruk + '%';
+
+  periksaStatusPerangkat();
 }
 
 // ==========================================
 // 5. COUNTDOWN DURASI PEMBUANGAN AIR (10 MENIT / MM:SS)
 // ==========================================
-function mulaiCountdownBuang(detik = DURASI_BUANG_DETIK) {
-  if (sedangMenguras) {
-    if (Math.abs(sisaDetikBuang - detik) > 3) {
-      sisaDetikBuang = detik;
-    }
+function mulaiCountdownBuang(endAtMs) {
+  drainEndAtMs = endAtMs;
+  const hitungSisa = () => Math.max(0, Math.ceil((drainEndAtMs - Date.now()) / 1000));
+  sisaDetikBuang = hitungSisa();
+
+  if (sisaDetikBuang <= 0) {
+    hentikanCountdownBuang(true);
     return;
   }
 
   sedangMenguras = true;
-  sisaDetikBuang = detik;
-
   const badge = document.getElementById('drainCountdownBadge');
   const stsBuang = document.getElementById('stsPompaBuang');
   const iconBox = document.getElementById('iconBoxPompaBuang');
@@ -404,7 +428,7 @@ function mulaiCountdownBuang(detik = DURASI_BUANG_DETIK) {
 
   clearInterval(drainTimerInterval);
   drainTimerInterval = setInterval(() => {
-    sisaDetikBuang--;
+    sisaDetikBuang = hitungSisa();
 
     if (sisaDetikBuang > 0) {
       if (badge) badge.textContent = `Menguras: ${formatDurasi(sisaDetikBuang)}`;
@@ -426,6 +450,7 @@ function hentikanCountdownBuang(selesaiOtomatis = false) {
   drainTimerInterval = null;
   sedangMenguras = false;
   sisaDetikBuang = 0;
+  drainEndAtMs = 0;
 
   const badge = document.getElementById('drainCountdownBadge');
   const iconBox = document.getElementById('iconBoxPompaBuang');
@@ -436,6 +461,16 @@ function hentikanCountdownBuang(selesaiOtomatis = false) {
   if (iconBox) iconBox.classList.remove('animate-pulse', 'ring-2', 'ring-rose-500/50');
 
   if (selesaiOtomatis) {
+    if (isAdmin) {
+      refPompa.update({
+        pompa_air: 0,
+        pompa_buang: 0,
+        permintaan_buang: 0,
+        status_drain: 'waiting_refill',
+        drain_end_at: 0
+      }).catch(() => {});
+    }
+
     showToast('Pengurasan 10 menit selesai! Isi ulang tandon lalu tekan Konfirmasi Isi Ulang.', 'info', 5000);
     if (dismissBtn) dismissBtn.classList.add('hidden');
     if (title) {
@@ -446,6 +481,7 @@ function hentikanCountdownBuang(selesaiOtomatis = false) {
       desc.textContent = 'Kedua pompa dimatikan untuk keamanan. Isi ulang tandon air baru lalu tekan Konfirmasi Isi Ulang.';
     }
     if (alertBtn) {
+      alertBtn.classList.remove('hidden');
       alertBtn.className = 'px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-xs text-center shrink-0 shadow-lg transition-all active:scale-95';
       alertBtn.textContent = 'Konfirmasi Isi Ulang';
       alertBtn.onclick = konfirmasiIsiUlang;
@@ -464,7 +500,7 @@ function resetStyleTombolIsiUlang() {
 }
 
 // ==========================================
-// 6. KENDALI 2 POMPA, PEMERIKSAAN MANDIRI & ISI ULANG
+// 6. KENDALI 2 POMPA, PEMERIKSAAN MANDIRI & ISI ULANG (FIREBASE RTDB)
 // ==========================================
 let currentMode = 'AUTO';
 let pumpState = { pompa_air: 1, pompa_buang: 0 };
@@ -503,10 +539,14 @@ function syncControlUI(ctrl) {
     if (dismissBtn) dismissBtn.classList.add('hidden');
     if (alertBtn) alertBtn.classList.add('hidden');
 
-    const sisa = Number(ctrl.sisa_detik_buang) > 0 ? Number(ctrl.sisa_detik_buang) : DURASI_BUANG_DETIK;
-    if (!sedangMenguras) {
+    const targetEnd = Number(ctrl.drain_end_at) > Date.now()
+      ? Number(ctrl.drain_end_at)
+      : Date.now() + (DURASI_BUANG_DETIK * 1000);
+
+    if (!sedangMenguras || Math.abs(drainEndAtMs - targetEnd) > 3000) {
+      const sisa = Math.max(1, Math.ceil((targetEnd - Date.now()) / 1000));
       if (desc) desc.textContent = `Pompa buang aktif selama ${formatDurasi(sisa)}. Sirkulasi dihentikan sementara.`;
-      mulaiCountdownBuang(sisa);
+      mulaiCountdownBuang(targetEnd);
     }
   } else if (statusDrain === 'waiting_refill') {
     sudahNotifPermintaanBuang = false;
@@ -523,6 +563,7 @@ function syncControlUI(ctrl) {
     }
     if (dismissBtn) dismissBtn.classList.add('hidden');
     if (alertBtn) {
+      alertBtn.classList.remove('hidden');
       alertBtn.className = 'px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-xs text-center shrink-0 shadow-lg transition-all active:scale-95';
       alertBtn.textContent = 'Konfirmasi Isi Ulang';
       alertBtn.onclick = konfirmasiIsiUlang;
@@ -544,11 +585,13 @@ function syncControlUI(ctrl) {
       desc.innerHTML = 'Periksa kondisi air & nutrisi di tandon terlebih dahulu. Jika hanya kekurangan nutrisi atau pH bergeser, tambahkan nutrisi (AB Mix / pH adjuster) — peringatan otomatis hilang saat pembacaan kembali normal. Jika kondisi tetap buruk dan air perlu diganti, tekan <strong>Tetap Buang Air</strong>.';
     }
     if (dismissBtn) {
+      dismissBtn.classList.remove('hidden');
       dismissBtn.className = 'px-3.5 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-600/80 text-slate-200 font-semibold text-xs text-center transition-all active:scale-95';
       dismissBtn.textContent = 'Sudah Diberi Nutrisi';
       dismissBtn.onclick = batalkanPermintaanBuang;
     }
     if (alertBtn) {
+      alertBtn.classList.remove('hidden');
       alertBtn.className = 'px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-navy-950 font-bold text-xs text-center shadow-lg transition-all active:scale-95';
       alertBtn.textContent = 'Tetap Buang Air';
       alertBtn.onclick = konfirmasiPembuangan;
@@ -566,42 +609,25 @@ function syncControlUI(ctrl) {
   }
 }
 
-async function fetchControlStatus() {
-  try {
-    const res = await fetch(API + '?action=pompa&source=dashboard');
-    const data = await res.json();
-    syncControlUI(data);
-  } catch (err) {
-    console.error('Gagal memuat status kontrol:', err);
-  }
-}
-
-async function kirimUpdateKontrol(payload) {
+async function kirimUpdateKontrol(updates) {
   if (!isAdmin || !currentUser) {
     showToast('Login Admin terlebih dahulu untuk mengontrol pompa.', 'warning');
     openLoginModal();
-    return null;
+    return false;
   }
 
-  const token = await currentUser.getIdToken();
-  const res = await fetch(API + '?action=pompa', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + token
-    },
-    body: JSON.stringify(payload)
-  });
-
-  if (res.status === 401) {
-    await auth.signOut();
-    showToast('Sesi admin berakhir. Silakan login kembali.', 'warning');
-    openLoginModal();
-    return null;
+  try {
+    await refPompa.update(updates);
+    return true;
+  } catch (err) {
+    console.error('Firebase update error:', err);
+    if (err.code === 'PERMISSION_DENIED') {
+      showToast('Akses ditolak oleh Firebase Rules. Pastikan akun Admin valid.', 'error');
+    } else {
+      showToast('Gagal memperbarui kontrol ke Firebase.', 'error');
+    }
+    return false;
   }
-
-  const result = await res.json();
-  return result.status === 'ok' ? result.pompa : null;
 }
 
 function toggleModeSwitch() {
@@ -622,21 +648,34 @@ async function ubahMode(modeInput) {
   isUpdatingControl = true;
   updateModeUI(targetMode);
 
-  try {
-    const updated = await kirimUpdateKontrol({ mode: targetMode });
-    if (updated) {
-      isUpdatingControl = false;
-      sudahNotifPermintaanBuang = false;
-      syncControlUI(updated);
-      showToast(`Mode sistem diubah ke ${targetMode}.`, 'success');
-    } else {
-      updateModeUI(prevMode);
-    }
-  } catch (err) {
+  let payload;
+  if (targetMode === 'MANUAL') {
+    payload = {
+      mode: 'MANUAL',
+      permintaan_buang: 0,
+      status_drain: 'normal',
+      drain_end_at: 0
+    };
+  } else {
+    const perluKonfirmasi = latestKlasifikasi.toUpperCase() === 'SANGAT BURUK' ? 1 : 0;
+    payload = {
+      mode: 'AUTO',
+      pompa_air: 1,
+      pompa_buang: 0,
+      permintaan_buang: perluKonfirmasi,
+      status_drain: perluKonfirmasi === 1 ? 'waiting_drain_confirm' : 'normal',
+      drain_end_at: 0
+    };
+  }
+
+  const ok = await kirimUpdateKontrol(payload);
+  isUpdatingControl = false;
+
+  if (ok) {
+    sudahNotifPermintaanBuang = false;
+    showToast(`Mode sistem diubah ke ${targetMode}.`, 'success');
+  } else {
     updateModeUI(prevMode);
-    showToast('Gagal mengubah mode sistem. Periksa koneksi Anda.', 'error');
-  } finally {
-    isUpdatingControl = false;
   }
 }
 
@@ -660,27 +699,27 @@ async function togglePompa(pompaKey) {
   isUpdatingControl = true;
   updatePumpUI(pompaKey, newValue);
 
+  const payload = {
+    mode: 'MANUAL',
+    permintaan_buang: 0,
+    status_drain: 'normal',
+    [pompaKey]: newValue
+  };
+
   if (newValue === 1) {
     const otherKey = pompaKey === 'pompa_air' ? 'pompa_buang' : 'pompa_air';
     updatePumpUI(otherKey, 0);
+    payload[otherKey] = 0;
   }
 
-  try {
-    const updated = await kirimUpdateKontrol({ [pompaKey]: newValue });
-    if (updated) {
-      isUpdatingControl = false;
-      syncControlUI(updated);
-      showToast(`${namaPompa} ${newValue === 1 ? 'dinyalakan' : 'dimatikan'}.`, newValue === 1 ? 'success' : 'info');
-    } else {
-      updatePumpUI('pompa_air', prevAir);
-      updatePumpUI('pompa_buang', prevBuang);
-    }
-  } catch (err) {
+  const ok = await kirimUpdateKontrol(payload);
+  isUpdatingControl = false;
+
+  if (ok) {
+    showToast(`${namaPompa} ${newValue === 1 ? 'dinyalakan' : 'dimatikan'}.`, newValue === 1 ? 'success' : 'info');
+  } else {
     updatePumpUI('pompa_air', prevAir);
     updatePumpUI('pompa_buang', prevBuang);
-    showToast(`Gagal mengubah status ${namaPompa}.`, 'error');
-  } finally {
-    isUpdatingControl = false;
   }
 }
 
@@ -697,20 +736,22 @@ async function batalkanPermintaanBuang() {
   if (alertBtn) alertBtn.disabled = true;
   isUpdatingControl = true;
 
-  try {
-    const updated = await kirimUpdateKontrol({ reset_pembuangan: 1 });
-    if (updated) {
-      isUpdatingControl = false;
-      sudahNotifPermintaanBuang = false;
-      syncControlUI(updated);
-      showToast('Peringatan ditutup. Sirkulasi tetap berjalan untuk mencampur nutrisi baru—pantau hingga sensor kembali normal.', 'info', 4500);
-    }
-  } catch (err) {
-    showToast('Gagal memperbarui status peringatan.', 'error');
-  } finally {
-    isUpdatingControl = false;
-    if (dismissBtn) dismissBtn.disabled = false;
-    if (alertBtn) alertBtn.disabled = false;
+  const ok = await kirimUpdateKontrol({
+    reset_pembuangan: 1,
+    permintaan_buang: 0,
+    status_drain: 'normal',
+    drain_end_at: 0,
+    pompa_air: currentMode === 'AUTO' ? 1 : pumpState.pompa_air,
+    pompa_buang: 0
+  });
+
+  isUpdatingControl = false;
+  if (dismissBtn) dismissBtn.disabled = false;
+  if (alertBtn) alertBtn.disabled = false;
+
+  if (ok) {
+    sudahNotifPermintaanBuang = false;
+    showToast('Peringatan ditutup. Sirkulasi tetap berjalan untuk mencampur nutrisi baru—pantau hingga sensor kembali normal.', 'info', 4500);
   }
 }
 
@@ -727,20 +768,23 @@ async function konfirmasiPembuangan() {
   if (alertBtn) alertBtn.disabled = true;
   isUpdatingControl = true;
 
-  try {
-    const updated = await kirimUpdateKontrol({ konfirmasi_buang: 1 });
-    if (updated) {
-      isUpdatingControl = false;
-      sudahNotifPermintaanBuang = false;
-      syncControlUI(updated);
-      showToast('Pembuangan air dikonfirmasi. Pompa buang aktif selama 10 menit.', 'warning', 4000);
-    }
-  } catch (err) {
-    showToast('Gagal mengirim konfirmasi pembuangan air.', 'error');
-  } finally {
-    isUpdatingControl = false;
-    if (dismissBtn) dismissBtn.disabled = false;
-    if (alertBtn) alertBtn.disabled = false;
+  const endAt = Date.now() + (DURASI_BUANG_DETIK * 1000);
+  const ok = await kirimUpdateKontrol({
+    mode: 'AUTO',
+    pompa_air: 0,
+    pompa_buang: 1,
+    permintaan_buang: 0,
+    status_drain: 'draining',
+    drain_end_at: endAt
+  });
+
+  isUpdatingControl = false;
+  if (dismissBtn) dismissBtn.disabled = false;
+  if (alertBtn) alertBtn.disabled = false;
+
+  if (ok) {
+    sudahNotifPermintaanBuang = false;
+    showToast('Pembuangan air dikonfirmasi. Pompa buang aktif selama 10 menit.', 'warning', 4000);
   }
 }
 
@@ -758,21 +802,23 @@ async function konfirmasiIsiUlang() {
   if (alertBtn) alertBtn.disabled = true;
   isUpdatingControl = true;
 
-  try {
-    const updated = await kirimUpdateKontrol({ reset_pembuangan: 1 });
-    if (updated) {
-      isUpdatingControl = false;
-      hentikanCountdownBuang(false);
-      resetStyleTombolIsiUlang();
-      syncControlUI(updated);
-      showToast('Pengisian ulang dikonfirmasi. Sistem kembali beroperasi normal.', 'success');
-    }
-  } catch (err) {
-    showToast('Gagal mengirim konfirmasi pengisian ulang.', 'error');
-  } finally {
-    isUpdatingControl = false;
-    if (btn) btn.disabled = false;
-    if (alertBtn) alertBtn.disabled = false;
+  const ok = await kirimUpdateKontrol({
+    reset_pembuangan: 1,
+    permintaan_buang: 0,
+    status_drain: 'normal',
+    drain_end_at: 0,
+    pompa_air: currentMode === 'AUTO' ? 1 : pumpState.pompa_air,
+    pompa_buang: 0
+  });
+
+  isUpdatingControl = false;
+  if (btn) btn.disabled = false;
+  if (alertBtn) alertBtn.disabled = false;
+
+  if (ok) {
+    hentikanCountdownBuang(false);
+    resetStyleTombolIsiUlang();
+    showToast('Pengisian ulang dikonfirmasi. Sistem kembali beroperasi normal.', 'success');
   }
 }
 
@@ -857,14 +903,17 @@ function updatePumpUI(pompaKey, value) {
 }
 
 // ==========================================
-// 7. HISTORY, CHARTS & CSV
+// 7. HISTORY, CHARTS & CSV (FIREBASE RTDB)
 // ==========================================
 function updateHistory(rows) {
-  const rev = [...rows].reverse();
-  const labels = rev.map(r => r.waktu ? r.waktu.slice(11, 16) : '');
-  const phData = rev.map(r => parseFloat(r.ph));
-  const tdsData = rev.map(r => parseFloat(r.tds));
-  const suhuData = rev.map(r => parseFloat(r.suhu));
+  // rows datang dalam urutan lama -> baru dari orderByChild('timestamp')
+  const labels = rows.map(r => {
+    const w = formatWaktuWita(r.timestamp || r.waktu);
+    return w.length >= 16 ? w.slice(11, 16) : '';
+  });
+  const phData = rows.map(r => parseFloat(r.ph));
+  const tdsData = rows.map(r => parseFloat(r.tds));
+  const suhuData = rows.map(r => parseFloat(r.suhu));
 
   const sparkSlice = -12;
   sparkPhChart.data.labels = labels.slice(sparkSlice);
@@ -891,26 +940,35 @@ function updateHistory(rows) {
   fullSuhuChart.data.datasets[0].data = suhuData;
   fullSuhuChart.update();
 
+  const newestFirst = [...rows].reverse();
   const tbody = document.getElementById('histBody');
-  tbody.innerHTML = rows.map(r => {
+  if (newestFirst.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-500">Menunggu data pembacaan...</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = newestFirst.map(r => {
     const k = (r.klasifikasi || '').toLowerCase();
     let badgeCls = 'bg-emerald-500/15 text-emerald-300';
     if (k === 'sedang') badgeCls = 'bg-cyan-500/15 text-cyan-300';
     else if (k === 'buruk') badgeCls = 'bg-amber-500/15 text-amber-300';
     else if (k === 'sangat buruk') badgeCls = 'bg-rose-500/20 text-rose-300';
 
+    const waktuText = formatWaktuWita(r.timestamp || r.waktu);
+
     return `
       <tr class="hover:bg-slate-800/40 transition-colors">
-        <td class="py-3 font-mono text-xs text-slate-400">${r.waktu ? r.waktu.slice(0, 19).replace('T', ' ') : '—'}</td>
+        <td class="py-3 font-mono text-xs text-slate-400">${waktuText}</td>
         <td class="py-3 font-semibold text-slate-200">${parseFloat(r.ph).toFixed(2)}</td>
         <td class="py-3 font-semibold text-slate-200">${Math.round(r.tds)}</td>
         <td class="py-3 font-semibold text-slate-200">${parseFloat(r.suhu).toFixed(1)}°C</td>
-        <td class="py-3 text-right"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeCls}">${r.klasifikasi}</span></td>
+        <td class="py-3 text-right"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeCls}">${r.klasifikasi || '—'}</span></td>
       </tr>`;
   }).join('');
 }
 
 function updateStats(s) {
+  if (!s) return;
   document.getElementById('statBaik').textContent = s.baik || 0;
   document.getElementById('statSedang').textContent = s.sedang || 0;
   document.getElementById('statBuruk').textContent = s.buruk || 0;
@@ -919,16 +977,22 @@ function updateStats(s) {
 
 async function downloadCSV() {
   try {
-    const response = await fetch(API + '?action=history&limit=500');
-    const data = await response.json();
-    if (!data || data.length === 0) {
-      showToast('Belum ada data di database untuk diunduh.', 'warning');
+    const snap = await refHistory.orderByChild('timestamp').limitToLast(500).once('value');
+    const rows = [];
+    snap.forEach(child => {
+      rows.push(child.val());
+    });
+
+    if (rows.length === 0) {
+      showToast('Belum ada data di Firebase untuk diunduh.', 'warning');
       return;
     }
 
+    rows.reverse();
     let csvContent = "Waktu,pH,TDS (ppm),Suhu (C),Klasifikasi\n";
-    data.forEach(row => {
-      csvContent += `${row.waktu},${row.ph},${row.tds},${row.suhu},${row.klasifikasi}\n`;
+    rows.forEach(row => {
+      const waktuStr = formatWaktuWita(row.timestamp || row.waktu);
+      csvContent += `${waktuStr},${row.ph},${row.tds},${row.suhu},${row.klasifikasi}\n`;
     });
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1002,58 +1066,96 @@ function switchTab(tabName) {
 }
 
 // ==========================================
-// 9. POLLING DATA REAL-TIME
+// 9. LISTENER REAL-TIME FIREBASE & HEARTBEAT
 // ==========================================
+function periksaStatusPerangkat() {
+  const dots = document.querySelectorAll('.js-status-dot');
+  const pulses = document.querySelectorAll('.js-status-ping');
+  const subs = document.querySelectorAll('.js-status-sub');
+  const statusTexts = document.querySelectorAll('.js-status-text');
+
+  if (!latestTimestampMs) return;
+
+  const selisihDetik = (Date.now() - latestTimestampMs) / 1000;
+  if (selisihDetik > 60) {
+    dots.forEach(d => d.className = 'js-status-dot relative inline-flex rounded-full h-2 w-2 bg-amber-400');
+    pulses.forEach(p => p.className = 'js-status-ping hidden');
+    subs.forEach(s => s.textContent = 'ESP32 Terputus • Data terakhir tersimpan');
+    statusTexts.forEach(t => {
+      t.textContent = 'Terputus (> 60 dtk)';
+      t.className = 'js-status-text text-xs font-bold text-amber-400';
+    });
+  } else {
+    dots.forEach(d => d.className = 'js-status-dot relative inline-flex rounded-full h-2 w-2 bg-emerald-400');
+    pulses.forEach(p => p.className = 'js-status-ping animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75');
+    subs.forEach(s => s.textContent = 'Sensor Aktif • Firebase Live Telemetry');
+    statusTexts.forEach(t => {
+      t.textContent = 'Online (Aktif)';
+      t.className = 'js-status-text text-xs font-bold text-emerald-400';
+    });
+  }
+
+  const timeStr = new Date().toLocaleTimeString('id-ID');
+  document.querySelectorAll('.js-last-update').forEach(el => el.textContent = timeStr);
+}
+
+function initFirebaseListeners() {
+  refLatest.on('value', (snap) => {
+    const val = snap.val();
+    if (val) updateLatest(val);
+  }, (err) => {
+    console.error('Error listener latest:', err);
+  });
+
+  refPompa.on('value', (snap) => {
+    const val = snap.val();
+    if (val) syncControlUI(val);
+  }, (err) => {
+    console.error('Error listener pompa:', err);
+  });
+
+  refHistory.orderByChild('timestamp').limitToLast(20).on('value', (snap) => {
+    const rows = [];
+    snap.forEach(child => {
+      rows.push(child.val());
+    });
+    updateHistory(rows);
+  }, (err) => {
+    console.error('Error listener history:', err);
+  });
+
+  refStats.on('value', (snap) => {
+    const val = snap.val();
+    if (val) updateStats(val);
+  }, (err) => {
+    console.error('Error listener stats:', err);
+  });
+}
+
 async function fetchNow() {
   try {
-    const [latest, history, stats] = await Promise.all([
-      fetch(API + '?action=latest').then(r => r.json()),
-      fetch(API + '?action=history&limit=20').then(r => r.json()),
-      fetch(API + '?action=stats').then(r => r.json())
+    const [latestSnap, pompaSnap, histSnap, statsSnap] = await Promise.all([
+      refLatest.once('value'),
+      refPompa.once('value'),
+      refHistory.orderByChild('timestamp').limitToLast(20).once('value'),
+      refStats.once('value')
     ]);
 
-    if (latest && latest.ph !== undefined) updateLatest(latest);
-    if (latest && latest.pompa) syncControlUI(latest.pompa);
-    if (Array.isArray(history) && history.length) updateHistory(history);
-    if (stats && stats.total !== undefined) updateStats(stats);
+    if (latestSnap.val()) updateLatest(latestSnap.val());
+    if (pompaSnap.val()) syncControlUI(pompaSnap.val());
 
-    const dots = document.querySelectorAll('.js-status-dot');
-    const pulses = document.querySelectorAll('.js-status-ping');
-    const subs = document.querySelectorAll('.js-status-sub');
-    const statusTexts = document.querySelectorAll('.js-status-text');
+    const rows = [];
+    histSnap.forEach(child => rows.push(child.val()));
+    updateHistory(rows);
 
-    if (latest && latest.waktu) {
-      const waktuData = new Date(latest.waktu.replace(' ', 'T')).getTime();
-      const selisihDetik = (Date.now() - waktuData) / 1000;
-
-      if (selisihDetik > 60) {
-        dots.forEach(d => d.className = 'js-status-dot relative inline-flex rounded-full h-2 w-2 bg-amber-400');
-        pulses.forEach(p => p.className = 'js-status-ping hidden');
-        subs.forEach(s => s.textContent = 'ESP32 Terputus • Data terakhir tersimpan');
-        statusTexts.forEach(t => {
-          t.textContent = 'Terputus (> 60 dtk)';
-          t.className = 'js-status-text text-xs font-bold text-amber-400';
-        });
-      } else {
-        dots.forEach(d => d.className = 'js-status-dot relative inline-flex rounded-full h-2 w-2 bg-emerald-400');
-        pulses.forEach(p => p.className = 'js-status-ping animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75');
-        subs.forEach(s => s.textContent = 'Sensor Aktif • Live Telemetry');
-        statusTexts.forEach(t => {
-          t.textContent = 'Online (Aktif)';
-          t.className = 'js-status-text text-xs font-bold text-emerald-400';
-        });
-      }
-    }
-
-    const timeStr = new Date().toLocaleTimeString('id-ID');
-    document.querySelectorAll('.js-last-update').forEach(el => el.textContent = timeStr);
-
+    if (statsSnap.val()) updateStats(statsSnap.val());
+    periksaStatusPerangkat();
   } catch (e) {
     document.querySelectorAll('.js-status-dot').forEach(d => d.className = 'js-status-dot relative inline-flex rounded-full h-2 w-2 bg-rose-500');
     document.querySelectorAll('.js-status-ping').forEach(p => p.className = 'js-status-ping hidden');
-    document.querySelectorAll('.js-status-sub').forEach(s => s.textContent = 'Gagal terhubung ke server');
+    document.querySelectorAll('.js-status-sub').forEach(s => s.textContent = 'Gagal terhubung ke Firebase');
     document.querySelectorAll('.js-status-text').forEach(t => {
-      t.textContent = 'Server Error';
+      t.textContent = 'Firebase Error';
       t.className = 'js-status-text text-xs font-bold text-rose-400';
     });
   }
@@ -1064,10 +1166,9 @@ function setRefresh(ms, btn) {
   document.querySelectorAll('.btn-refresh').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
   clearInterval(intervalId);
-  intervalId = setInterval(fetchNow, ms);
-  showToast(`Interval auto-refresh diatur ke ${ms / 1000} detik.`, 'info', 2200);
+  intervalId = setInterval(periksaStatusPerangkat, ms);
+  showToast(`Interval pengecekan status diatur ke ${ms / 1000} detik.`, 'info', 2200);
 }
 
-fetchControlStatus();
-fetchNow();
-intervalId = setInterval(fetchNow, 3000);
+initFirebaseListeners();
+intervalId = setInterval(periksaStatusPerangkat, 3000);

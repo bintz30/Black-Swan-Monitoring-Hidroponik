@@ -102,7 +102,7 @@
                 <span class="js-status-dot relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
             </div>
-            <p class="js-status-sub text-[11px] text-slate-400 font-medium mt-0.5 truncate">Menghubungkan sensor...</p>
+            <p class="js-status-sub text-[11px] text-slate-400 font-medium mt-0.5 truncate">Menghubungkan Firebase...</p>
           </div>
         </div>
 
@@ -115,7 +115,7 @@
       <header class="hidden lg:flex sticky top-0 z-20 bg-navy-900/85 backdrop-blur-md px-8 py-4 border-b border-slate-800/70 items-center justify-between">
         <div>
           <h2 id="desktopPageTitle" class="text-lg font-bold text-white">Dashboard Telemetri & Kendali</h2>
-          <p class="js-status-sub text-xs text-slate-400">Menghubungkan sensor...</p>
+          <p class="js-status-sub text-xs text-slate-400">Menghubungkan Firebase...</p>
         </div>
 
         <div class="flex items-center gap-3">
@@ -458,7 +458,7 @@
             <div class="flex items-center justify-between mb-4">
               <div>
                 <h3 class="text-sm lg:text-base font-bold text-white">Riwayat Pembacaan Sensor</h3>
-                <p class="text-xs text-slate-400">20 log pembacaan terbaru dari database</p>
+                <p class="text-xs text-slate-400">20 log pembacaan terbaru dari Firebase</p>
               </div>
               <button onclick="downloadCSV()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 text-xs font-bold shadow-md transition-all active:scale-95">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i> Unduh CSV
@@ -503,8 +503,8 @@
             </div>
 
             <div class="telemetry-card rounded-2xl p-4 lg:p-5 space-y-3">
-              <h3 class="text-sm font-bold text-white">Interval Auto-Refresh</h3>
-              <p class="text-xs text-slate-400">Atur frekuensi pembaruan telemetri dari server.</p>
+              <h3 class="text-sm font-bold text-white">Interval Cek Koneksi</h3>
+              <p class="text-xs text-slate-400">Telemetri diperbarui otomatis secara real-time via Firebase.</p>
               <div class="grid grid-cols-3 gap-2 pt-1">
                 <button class="btn-refresh active py-2 text-xs font-bold rounded-xl border" onclick="setRefresh(3000, this)">3 Detik</button>
                 <button class="btn-refresh py-2 text-xs font-bold rounded-xl border" onclick="setRefresh(5000, this)">5 Detik</button>
@@ -593,9 +593,10 @@
   <!-- ================= CONTAINER NOTIFIKASI TOAST ================= -->
   <div id="toastContainer" class="fixed top-16 lg:top-5 right-4 left-4 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- Firebase Compat SDK -->
+  <!-- Firebase Compat SDK (App, Auth, Realtime Database) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="script.js?v=4"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="script.js?v=5"></script>
 </body>
 </html>

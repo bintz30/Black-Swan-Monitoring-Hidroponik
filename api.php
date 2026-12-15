@@ -507,7 +507,7 @@ try {
 
         elseif ($action === "history") {
             $limit = intval($_GET["limit"] ?? 20);
-            $limit = max(1, min($limit, 100));
+            $limit = max(1, min($limit, 500));
             $res   = $conn->query("SELECT * FROM sensor_data ORDER BY waktu DESC LIMIT $limit");
             $rows  = [];
             while ($row = $res->fetch_assoc()) $rows[] = $row;
