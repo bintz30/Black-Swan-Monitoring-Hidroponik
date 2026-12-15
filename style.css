@@ -28,6 +28,51 @@
   color: #34d399;
 }
 
+/* ================= STYLING AR QR SCANNER ================= */
+.ar-corner {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border-color: #34d399;
+  filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.7));
+}
+
+@keyframes arLaserSweep {
+  0% {
+    top: 6%;
+    opacity: 0.35;
+  }
+  50% {
+    top: 90%;
+    opacity: 1;
+  }
+  100% {
+    top: 6%;
+    opacity: 0.35;
+  }
+}
+
+.ar-scan-line {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 2.5px;
+  background: linear-gradient(90deg, transparent, #34d399, #38bdf8, #34d399, transparent);
+  box-shadow: 0 0 14px 2px rgba(52, 211, 153, 0.8);
+  animation: arLaserSweep 1.8s ease-in-out infinite;
+}
+
+.ar-fullscreen-mode {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 50 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+
 /* Animasi Pergantian Tab & Bottom Sheet */
 @keyframes fadeIn {
   from {

@@ -36,6 +36,9 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Library Pemindai & Generator QR Code -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="bg-navy-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-emerald-500/30">
@@ -61,6 +64,14 @@
         <button onclick="switchTab('grafik')" id="side-grafik" class="side-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-xs font-medium transition-all">
           <i data-lucide="line-chart" class="w-4 h-4"></i>
           <span>Grafik & Statistik</span>
+        </button>
+
+        <button onclick="switchTab('ar')" id="side-ar" class="side-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-xs font-medium transition-all">
+          <span class="flex items-center gap-3">
+            <i data-lucide="qr-code" class="w-4 h-4 text-emerald-400"></i>
+            <span>AR Scan QR Tanaman</span>
+          </span>
+          <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">AR</span>
         </button>
 
         <button onclick="switchTab('riwayat')" id="side-riwayat" class="side-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 text-xs font-medium transition-all">
@@ -102,23 +113,35 @@
                 <span class="js-status-dot relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
             </div>
-            <p class="js-status-sub text-[11px] text-slate-400 font-medium mt-0.5 truncate">Menghubungkan Firebase...</p>
+            <p class="js-status-sub text-[11px] text-slate-400 font-medium mt-0.5 truncate">Menghubungkan sensor...</p>
           </div>
         </div>
 
-        <button onclick="handleAuthButtonClick()" class="js-auth-btn px-3 py-1.5 rounded-full border border-emerald-400/60 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold tracking-wide whitespace-nowrap shrink-0 transition-all active:scale-95">
-          Login Admin
-        </button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="switchTab('ar')" aria-label="Buka AR Scan QR" class="px-2.5 py-1.5 rounded-full border border-cyan-400/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-[11px] font-semibold flex items-center gap-1 transition-all active:scale-95">
+            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+            <span>Scan QR</span>
+          </button>
+
+          <button onclick="handleAuthButtonClick()" class="js-auth-btn px-3 py-1.5 rounded-full border border-emerald-400/60 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold tracking-wide whitespace-nowrap shrink-0 transition-all active:scale-95">
+            Login Admin
+          </button>
+        </div>
       </header>
 
       <!-- TOP BAR DESKTOP (>= 1024px) -->
       <header class="hidden lg:flex sticky top-0 z-20 bg-navy-900/85 backdrop-blur-md px-8 py-4 border-b border-slate-800/70 items-center justify-between">
         <div>
           <h2 id="desktopPageTitle" class="text-lg font-bold text-white">Dashboard Telemetri & Kendali</h2>
-          <p class="js-status-sub text-xs text-slate-400">Menghubungkan Firebase...</p>
+          <p class="js-status-sub text-xs text-slate-400">Menghubungkan sensor...</p>
         </div>
 
         <div class="flex items-center gap-3">
+          <button onclick="switchTab('ar')" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-semibold text-cyan-300 transition-all">
+            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+            <span>AR Scan QR</span>
+          </button>
+
           <button onclick="fetchNow()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700/70 text-xs font-medium text-slate-300 transition-all">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i>
             <span>Segarkan</span>
@@ -158,7 +181,33 @@
               </button>
             </div>
           </div>
+<!-- Bar Tanaman Saat Ini (Admin Only) -->
+<div class="px-3.5 py-2.5 rounded-2xl bg-navy-850/90 border border-slate-800/90 flex items-center justify-between gap-3">
+  <div class="flex items-center gap-2.5 min-w-0">
+    <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0 overflow-hidden">
+      <img id="dashPlantImg" src="" alt="Tanaman Saat Ini" class="hidden w-full h-full object-cover">
+      <span id="dashPlantFallback" class="flex items-center justify-center">
+        <i data-lucide="sprout" class="w-4 h-4"></i>
+      </span>
+    </div>
+    <span class="text-xs font-medium text-slate-300 whitespace-nowrap">Tanaman Saat Ini</span>
+  </div>
 
+  <div onclick="cekAksesTanamanDashboard()" class="relative shrink-0 cursor-pointer">
+    <select id="dashPlantSelect" onchange="pilihTanamanDashboard(this.value)" disabled aria-label="Pilih Tanaman Saat Ini"
+      class="appearance-none pl-3.5 pr-8 py-1.5 rounded-xl bg-navy-900 border border-slate-700/80 text-xs font-bold text-slate-300 opacity-80 pointer-events-none focus:outline-none transition-colors">
+      <option value="selada">Selada</option>
+      <option value="pakcoy">Pakcoy</option>
+      <option value="kangkung">Kangkung</option>
+      <option value="bayam">Bayam</option>
+      <option value="basil">Basil</option>
+      <option value="tomat">Tomat Ceri</option>
+    </select>
+    <span id="dashPlantSelectIcon" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-amber-400">
+      <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+    </span>
+  </div>
+</div>
           <!-- 3 KARTU SENSOR + SPARKLINE -->
           <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-5">
 
@@ -458,7 +507,7 @@
             <div class="flex items-center justify-between mb-4">
               <div>
                 <h3 class="text-sm lg:text-base font-bold text-white">Riwayat Pembacaan Sensor</h3>
-                <p class="text-xs text-slate-400">20 log pembacaan terbaru dari Firebase</p>
+                <p class="text-xs text-slate-400">20 log pembacaan terbaru dari database</p>
               </div>
               <button onclick="downloadCSV()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 text-xs font-bold shadow-md transition-all active:scale-95">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i> Unduh CSV
@@ -503,8 +552,8 @@
             </div>
 
             <div class="telemetry-card rounded-2xl p-4 lg:p-5 space-y-3">
-              <h3 class="text-sm font-bold text-white">Interval Cek Koneksi</h3>
-              <p class="text-xs text-slate-400">Telemetri diperbarui otomatis secara real-time via Firebase.</p>
+              <h3 class="text-sm font-bold text-white">Interval Auto-Refresh</h3>
+              <p class="text-xs text-slate-400">Atur frekuensi pembaruan telemetri dari server.</p>
               <div class="grid grid-cols-3 gap-2 pt-1">
                 <button class="btn-refresh active py-2 text-xs font-bold rounded-xl border" onclick="setRefresh(3000, this)">3 Detik</button>
                 <button class="btn-refresh py-2 text-xs font-bold rounded-xl border" onclick="setRefresh(5000, this)">5 Detik</button>
@@ -524,11 +573,243 @@
           </div>
         </div>
 
+        <!-- ==================== TAB 5: AR SCAN QR CODE TANAMAN HIDROPONIK ==================== -->
+        <div id="ar-section" class="tab-content hidden space-y-4">
+
+          <!-- Header Info & Tombol Label QR -->
+          <div class="telemetry-card rounded-2xl p-3.5 lg:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                <i data-lucide="qr-code" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-sm font-bold text-white">AR QR Scanner — Info & Perawatan Tanaman</h3>
+                  <span id="arCamStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">Siap</span>
+                </div>
+                <p class="text-[11px] text-slate-400">Pindai QR Code pada instalasi (Selada, Pakcoy, Kangkung, Bayam, Basil, Tomat Ceri) untuk panduan perawatan.</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button onclick="openQRModal()" class="px-3 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700/80 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95">
+                <i data-lucide="qr-code" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>Cetak / Lihat Label QR</span>
+              </button>
+
+              <button onclick="simulateQRCodeScan()" class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>Simulasi Scan QR</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- VIEWPORT KAMERA AR QR SCANNER -->
+          <div id="arViewportContainer" class="relative w-full h-[70vh] min-h-[500px] max-h-[750px] lg:h-[620px] rounded-2xl overflow-hidden bg-navy-950 border border-slate-700/70 shadow-2xl select-none">
+
+            <!-- Video Kamera Langsung -->
+            <video id="arVideoFeed" autoplay playsinline muted class="w-full h-full object-cover"></video>
+
+            <!-- Canvas Overlay AR (Menggambar Kotak Deteksi QR Real-Time) -->
+            <canvas id="arOverlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
+
+            <!-- Placeholder Saat Kamera Belum Aktif / Izin Ditolak -->
+            <div id="arCameraPlaceholder" class="absolute inset-0 z-15 flex flex-col items-center justify-center p-6 text-center bg-navy-950/95 backdrop-blur-md">
+              <div class="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mb-4">
+                <i data-lucide="qr-code" class="w-8 h-8"></i>
+              </div>
+              <h4 id="arPlaceholderTitle" class="text-base font-bold text-white">Mengaktifkan Kamera QR Scanner...</h4>
+              <p id="arPlaceholderDesc" class="text-xs text-slate-400 max-w-sm mt-1.5 leading-relaxed">
+                Izinkan akses kamera pada browser untuk memindai QR Code pada instalasi tanaman hidroponik Anda.
+              </p>
+              <div class="flex flex-wrap items-center justify-center gap-2.5 mt-5">
+                <button onclick="startARCamera()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-xs flex items-center gap-1.5 shadow-lg transition-all active:scale-95">
+                  <i data-lucide="camera" class="w-4 h-4"></i>
+                  <span>Aktifkan Kamera</span>
+                </button>
+                <button onclick="simulateQRCodeScan()" class="px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-600/80 text-slate-200 font-semibold text-xs flex items-center gap-1.5 transition-all active:scale-95">
+                  <i data-lucide="sprout" class="w-4 h-4 text-emerald-400"></i>
+                  <span>Simulasi Scan QR</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- TOP HUD: TELEMETRI LIVE MINI + UTILITAS KAMERA -->
+            <div class="absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
+              <!-- Ringkasan Telemetri Live Melayang -->
+              <div class="px-3 py-2 rounded-xl bg-navy-950/80 backdrop-blur-md border border-slate-700/75 flex items-center gap-3 pointer-events-auto">
+                <div class="flex items-center gap-1.5">
+                  <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+                  </span>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Live</span>
+                </div>
+                <div class="h-3.5 w-px bg-slate-700"></div>
+                <div class="flex items-center gap-2.5 text-[11px] font-semibold">
+                  <span class="text-slate-300">pH <strong id="arHudPhVal" class="text-white">—</strong></span>
+                  <span class="text-slate-300">TDS <strong id="arHudTdsVal" class="text-sky-300">—</strong></span>
+                  <span class="text-slate-300"><strong id="arHudSuhuVal" class="text-teal-300">—</strong>°C</span>
+                </div>
+              </div>
+
+              <!-- Tombol Utilitas Kamera (Torch, Flip, Fullscreen) -->
+              <div class="flex items-center gap-1.5 pointer-events-auto">
+                <button id="btnARTorch" onclick="toggleARTorch()" title="Lampu Flash" class="hidden w-9 h-9 rounded-xl bg-navy-950/80 hover:bg-navy-800 backdrop-blur-md border border-slate-700/75 text-slate-200 flex items-center justify-center transition-all active:scale-95">
+                  <i data-lucide="zap" class="w-4 h-4"></i>
+                </button>
+                <button onclick="switchARCamera()" title="Ganti Kamera Depan/Belakang" class="w-9 h-9 rounded-xl bg-navy-950/80 hover:bg-navy-800 backdrop-blur-md border border-slate-700/75 text-slate-200 flex items-center justify-center transition-all active:scale-95">
+                  <i data-lucide="refresh-ccw" class="w-4 h-4"></i>
+                </button>
+                <button id="btnARFullscreen" onclick="toggleARFullscreen()" title="Layar Penuh" class="w-9 h-9 rounded-xl bg-navy-950/80 hover:bg-navy-800 backdrop-blur-md border border-slate-700/75 text-slate-200 flex items-center justify-center transition-all active:scale-95">
+                  <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- CENTER QR VIEWFINDER FRAME -->
+            <div id="arQrReticleWrapper" class="absolute inset-0 z-15 flex flex-col items-center justify-center pointer-events-none px-4">
+              <div class="relative w-56 h-56 sm:w-64 sm:h-64">
+                <!-- 4 Sudut Target QR -->
+                <span class="ar-corner top-0 left-0 border-t-[3px] border-l-[3px] rounded-tl-2xl"></span>
+                <span class="ar-corner top-0 right-0 border-t-[3px] border-r-[3px] rounded-tr-2xl"></span>
+                <span class="ar-corner bottom-0 left-0 border-b-[3px] border-l-[3px] rounded-bl-2xl"></span>
+                <span class="ar-corner bottom-0 right-0 border-b-[3px] border-r-[3px] rounded-br-2xl"></span>
+
+                <!-- Garis Laser Pemindai QR -->
+                <div class="ar-scan-line"></div>
+
+                <!-- Ikon QR Transparan di Tengah -->
+                <div class="absolute inset-0 flex items-center justify-center opacity-20">
+                  <i data-lucide="qr-code" class="w-16 h-16 text-emerald-300"></i>
+                </div>
+              </div>
+
+              <div class="mt-4 px-3.5 py-1.5 rounded-full bg-navy-950/85 backdrop-blur-md border border-emerald-500/35 text-[11px] font-medium text-emerald-200 flex items-center gap-2 shadow-lg">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span>Arahkan kamera ke QR Code Tanaman Hidroponik</span>
+              </div>
+            </div>
+
+            <!-- ================= AR LAYOUT INFO TANAMAN & PERAWATAN (DINAMIS) ================= -->
+            <div id="arPlantCard" class="hidden absolute inset-x-3 bottom-3 top-14 sm:inset-x-6 sm:top-16 sm:bottom-5 z-30 max-w-2xl mx-auto rounded-3xl bg-navy-900/95 backdrop-blur-xl border border-emerald-500/50 shadow-2xl flex flex-col overflow-hidden animate-sheet-up">
+
+              <!-- Header Kartu Info Tanaman -->
+              <div class="px-4 py-3 sm:px-5 sm:py-3.5 bg-gradient-to-r from-emerald-500/20 via-teal-500/10 to-navy-900 border-b border-slate-700/70 flex items-start justify-between gap-3 shrink-0">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center shrink-0 overflow-hidden">
+  <img id="arPlantHeaderImg" src="" alt="Gambar Tanaman" class="hidden w-full h-full object-cover">
+  <i id="arPlantHeaderFallback" data-lucide="sprout" class="w-6 h-6"></i>
+</div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span id="arPlantCategoryBadge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/25 text-emerald-300 border border-emerald-500/40">
+                        SAYURAN DAUN
+                      </span>
+                      <span id="arScannedQrCodeTag" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-navy-950/90 text-cyan-300 border border-slate-700 truncate max-w-[175px]">
+                        QR: BLACKSWAN-SELADA-01
+                      </span>
+                    </div>
+                    <h3 id="arPlantName" class="text-base sm:text-lg font-extrabold text-white tracking-tight mt-1 truncate">
+                      Selada Hijau Hidroponik
+                    </h3>
+                    <p id="arPlantScientific" class="text-[11px] text-slate-300 italic truncate">Lactuca sativa • Sistem NFT / DFT</p>
+                  </div>
+                </div>
+
+                <button onclick="closeARPlantCard()" aria-label="Tutup Info Tanaman" class="p-2 rounded-xl bg-navy-950/80 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white shrink-0 transition-colors">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+            
+
+              <!-- Konten Scrollable: Parameter Target vs Sensor + Profil + Panduan Perawatan -->
+              <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+
+                <!-- 3 Parameter Target Tanaman vs Pembacaan Sensor Live -->
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Standar Ideal Tanaman & Sensor Live</span>
+                    <span id="arPlantOverallStatus" class="text-[11px] font-bold text-emerald-400">Kondisi Optimal</span>
+                  </div>
+
+                  <div class="grid grid-cols-3 gap-2.5">
+                    <!-- Target pH -->
+                    <div class="p-2.5 sm:p-3 rounded-2xl bg-navy-950/85 border border-slate-800">
+                      <span class="text-[10px] text-slate-400 block">Target pH</span>
+                      <span id="arPlantTargetPh" class="text-xs sm:text-sm font-extrabold text-emerald-400">5.5 – 6.5</span>
+                      <p id="arPlantLivePh" class="text-[10px] text-slate-300 mt-1 font-mono">Live: —</p>
+                    </div>
+
+                    <!-- Target PPM -->
+                    <div class="p-2.5 sm:p-3 rounded-2xl bg-navy-950/85 border border-slate-800">
+                      <span class="text-[10px] text-slate-400 block">Nutrisi PPM</span>
+                      <span id="arPlantTargetTds" class="text-xs sm:text-sm font-extrabold text-sky-400">560 – 840</span>
+                      <p id="arPlantLiveTds" class="text-[10px] text-slate-300 mt-1 font-mono">Live: —</p>
+                    </div>
+
+                    <!-- Target Suhu -->
+                    <div class="p-2.5 sm:p-3 rounded-2xl bg-navy-950/85 border border-slate-800">
+                      <span class="text-[10px] text-slate-400 block">Suhu Air</span>
+                      <span id="arPlantTargetSuhu" class="text-xs sm:text-sm font-extrabold text-teal-400">18 – 25 °C</span>
+                      <p id="arPlantLiveSuhu" class="text-[10px] text-slate-300 mt-1 font-mono">Live: —</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Ringkasan Profil Budidaya Tanaman -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                  <div class="px-3 py-2 rounded-xl bg-slate-800/45 border border-slate-700/50">
+                    <span class="text-[10px] text-slate-400 block">Estimasi Panen</span>
+                    <span id="arPlantHarvest" class="font-bold text-slate-100">28 – 35 HST</span>
+                  </div>
+                  <div class="px-3 py-2 rounded-xl bg-slate-800/45 border border-slate-700/50">
+                    <span class="text-[10px] text-slate-400 block">Kebutuhan Cahaya</span>
+                    <span id="arPlantLight" class="font-bold text-slate-100">12 – 16 Jam/Hari</span>
+                  </div>
+                  <div class="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl bg-slate-800/45 border border-slate-700/50">
+                    <span class="text-[10px] text-slate-400 block">Jarak Tanam</span>
+                    <span id="arPlantSpacing" class="font-bold text-slate-100">20 × 20 cm</span>
+                  </div>
+                </div>
+
+                <!-- Informasi Perawatan Spesifik Tanaman (Dirender Dinamis) -->
+                <div class="space-y-2.5">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                    <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+                    <span id="arPlantCareHeading">Informasi Perawatan Tanaman</span>
+                  </h4>
+
+                  <div id="arPlantCareGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                </div>
+
+              </div>
+
+              <!-- Footer Aksi Kartu AR Tanaman -->
+              <div class="px-4 py-3 sm:px-5 bg-navy-950/90 border-t border-slate-800 flex items-center justify-between gap-2.5 shrink-0">
+                <button onclick="closeARPlantCard()" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-lg transition-all active:scale-95">
+                  <i data-lucide="qr-code" class="w-4 h-4"></i>
+                  <span>Scan QR Berikutnya</span>
+                </button>
+
+                <button onclick="captureARSnapshot()" class="py-2.5 px-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95">
+                  <i data-lucide="camera" class="w-4 h-4 text-cyan-400"></i>
+                  <span>Simpan Foto AR</span>
+                </button>
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
       </main>
     </div>
 
     <!-- ================= BOTTOM NAVIGATION BAR ANDROID (< 1024px) ================= -->
-    <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-navy-950/95 backdrop-blur-md border-t border-slate-800/80 px-2 py-2 grid grid-cols-4 gap-1">
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-navy-950/95 backdrop-blur-md border-t border-slate-800/80 px-1.5 py-2 grid grid-cols-5 gap-1">
       <button onclick="switchTab('home')" id="nav-home" class="nav-item active flex flex-col items-center justify-center py-1.5 rounded-xl text-emerald-400 transition-colors">
         <i data-lucide="home" class="w-5 h-5"></i>
         <span class="text-[10px] font-semibold mt-1">Home</span>
@@ -537,6 +818,13 @@
       <button onclick="switchTab('grafik')" id="nav-grafik" class="nav-item flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors">
         <i data-lucide="layers" class="w-5 h-5"></i>
         <span class="text-[10px] font-medium mt-1">Grafik</span>
+      </button>
+
+      <button onclick="switchTab('ar')" id="nav-ar" class="nav-item flex flex-col items-center justify-center py-1 rounded-xl text-cyan-400 hover:text-cyan-300 transition-colors">
+        <div class="w-8 h-8 -mt-2 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center shadow-md shadow-emerald-500/20">
+          <i data-lucide="qr-code" class="w-4 h-4 text-emerald-300"></i>
+        </div>
+        <span class="text-[10px] font-bold mt-0.5">Scan QR</span>
       </button>
 
       <button onclick="switchTab('riwayat')" id="nav-riwayat" class="nav-item flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition-colors">
@@ -550,6 +838,49 @@
       </button>
     </nav>
 
+  </div>
+
+  <!-- ================= MODAL LABEL QR CODE MULTI-TANAMAN ================= -->
+  <div id="qrGeneratorModal" onclick="if(event.target === this) closeQRModal()" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+    <div class="w-full max-w-sm bg-navy-850 border border-slate-700/80 rounded-3xl p-6 shadow-2xl text-center animate-sheet-up">
+      <div class="flex items-center justify-between mb-3">
+        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">
+          GENERATOR LABEL QR
+        </span>
+        <button onclick="closeQRModal()" class="p-1.5 rounded-full bg-slate-800 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <h3 class="text-base font-bold text-white">Pilih Label QR Tanaman</h3>
+      <p class="text-xs text-slate-400 mt-1">Pilih jenis tanaman untuk membuat atau mengunduh QR Code-nya.</p>
+
+      <!-- Dropdown Pilihan Tanaman -->
+      <div class="mt-3 text-left">
+        <select id="qrPlantSelect" onchange="renderSelectedPlantQR(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-navy-950 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400">
+          <option value="selada">Selada Hijau (Lactuca sativa)</option>
+          <option value="pakcoy">Pakcoy / Sawi Sendok (Brassica rapa)</option>
+          <option value="kangkung">Kangkung Hidroponik (Ipomoea aquatica)</option>
+          <option value="bayam">Bayam Hijau / Merah (Amaranthus spp.)</option>
+          <option value="basil">Basil / Kemangi Manis (Ocimum basilicum)</option>
+          <option value="tomat">Tomat Ceri Hidroponik (Solanum lycopersicum)</option>
+        </select>
+      </div>
+
+      <div id="qrCodeRenderBox" class="my-4 mx-auto w-44 h-44 p-3 rounded-2xl bg-white flex items-center justify-center shadow-inner"></div>
+
+      <p id="qrCodeIdText" class="text-[11px] font-mono font-semibold text-emerald-400 mb-4">ID: BLACKSWAN-SELADA-01</p>
+
+      <div class="flex items-center gap-2">
+        <button onclick="downloadSelectedPlantQR()" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Unduh QR</span>
+        </button>
+        <button onclick="testSelectedPlantQR()" class="py-2.5 px-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-200 font-semibold text-xs transition-all active:scale-95">
+          Tes Scan
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- ================= MODAL / BOTTOM SHEET LOGIN ADMIN ================= -->
@@ -593,10 +924,9 @@
   <!-- ================= CONTAINER NOTIFIKASI TOAST ================= -->
   <div id="toastContainer" class="fixed top-16 lg:top-5 right-4 left-4 sm:left-auto sm:w-80 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- Firebase Compat SDK (App, Auth, Realtime Database) -->
+  <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script src="script.js?v=5"></script>
+  <script src="script.js?v=7"></script>
 </body>
 </html>
